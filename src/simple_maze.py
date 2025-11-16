@@ -1,13 +1,14 @@
+""" Defining the environment and related functions """
 from typing import Optional
 import numpy as np
 import gymnasium as gym
 from gymnasium.utils.env_checker import check_env
 
-
-class SimpleMazeEnv(gym.Env):
+class MorrisMazeEnv(gym.Env):
+    """ This class models the MWM """
 
     def __init__(self, size: int = 5, max_steps: int = 200):
-        # initialize size of the grid, maximum number of steps per episode and a variable to keep track of steps
+        # initialize size of the grid, maximum number of steps per episode, step count
         self.size = size
         self.max_steps = max_steps
         self.step_count = 0
@@ -85,9 +86,8 @@ class SimpleMazeEnv(gym.Env):
         self._target_location = self._agent_location
         while np.array_equal(self._target_location, self._agent_location):
             self._target_location = self.np_random.integers(
-                0, self.size, size=2, dtype=int
-            )
-        
+                0, self.size, size=2, dtype=int)
+
         # reset the step count too
         self.step_count = 0
 
@@ -110,10 +110,11 @@ class SimpleMazeEnv(gym.Env):
         # Map the discrete action (0-7) to a movement direction
         direction = self._action_to_direction[action]
 
-        # Update agent position, ensuring it stays within grid bounds: np.clip prevents the agent from walking off the edge
+        # Update agent position, ensuring it stays within grid bounds
+        # np.clip prevents the agent from walking off the edge
         self._agent_location = np.clip(
             self._agent_location + direction, 0, self.size - 1)
-        
+
         # increment step count
         self.step_count += 1
 
@@ -123,7 +124,7 @@ class SimpleMazeEnv(gym.Env):
 
         # Simple reward structure: +1 for reaching target, 0 otherwise
         # Alternative: could give small negative rewards for each step to encourage efficiency
-        distance = np.linalg.norm(self._agent_location - self._target_location)
+        # distance = np.linalg.norm(self._agent_location - self._target_location)
         reward = 1 if terminated else 0    #-0.1 * distance
 
         observation = self._get_obs()
@@ -136,11 +137,12 @@ def check_and_test_env(env):
     try:
         check_env(env)
         print("Environment passes all checks!")
+
+    # generic Exception to catch all possible issues during checking
     except Exception as e:
         print(f"Environment has issues: {e}")
-    
-    obs, _ = env.reset(seed=42)  # Use seed for reproducible testing
 
+    obs, _ = env.reset(seed=42)  # Use seed for reproducible testing
     print(f"Starting position - Agent: {obs['agent']}, Target: {obs['target']}")
 
     # Test each action type
@@ -153,13 +155,13 @@ def check_and_test_env(env):
 
 gym.register(
     id="MorrisMaze-v0",
-    entry_point="simple_maze:SimpleMazeEnv",
+    entry_point="src.simple_maze:MorrisMazeEnv",
 )
 
 
 if __name__ == "__main__":
 
     env = gym.make("MorrisMaze-v0", size=10, max_episode_steps=50)
-    env.unwrapped.size
+    print(env.unwrapped.size)
     check_and_test_env(env.unwrapped)
     env.close()
