@@ -45,7 +45,7 @@ class ActorCritic(keras.Model):
 def env_step(action: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
   """Returns state, reward and done flag given an action."""
 
-  observation, reward, done, truncated, info = env.step(action)
+  observation, reward, done, truncated, info = env.step(int(action))
 
   # observation is a Dict, so we need to convert it to a flat array
   observation_arr = np.concatenate([np.array(observation["agent"]), np.array(observation["target"])])
@@ -190,6 +190,31 @@ def train_step(
 
   return episode_reward, loss
 
+def episode_trajectory(
+    model: tf.keras.Model,
+    max_steps: int) -> List[Tuple[int, int]]:
+  """Runs a single episode to collect the trajectory of the agent."""
+
+  initial_state, _ = env.reset()      
+  initial_state_arr = np.concatenate([np.array(initial_state["agent"]), np.array(initial_state["target"])])
+  initial_state_flat = tf.constant(initial_state_arr, dtype=tf.float32)
+  initial_state_shape = initial_state_flat.shape
+  state = initial_state_flat
+  target = initial_state_flat[2:]
+
+  trajectory = [tuple(initial_state["agent"])]
+
+  for t in tf.range(max_steps):
+    state = tf.expand_dims(state, 0)
+    action_logits_t, _ = model(state)
+    action = tf.random.categorical(action_logits_t, 1)[0, 0]
+    state, _, done, truncated = env_step(action)
+    state.set_shape(initial_state_shape)
+    trajectory.append(tuple(state.numpy()[:2]))  
+    if tf.cast(done, tf.bool) or tf.cast(truncated, tf.bool):
+      break
+  return trajectory, target.numpy()
+
 
 if __name__ == "__main__":
   import gymnasium as gym
@@ -232,9 +257,17 @@ if __name__ == "__main__":
       t.set_postfix(
           episode_reward=episode_reward, running_reward=running_reward)
 
-      # Show the average episode reward every 10 episodes
+      # Show the average episode reward and trajectory 
       if i % 50 == 0:
         print(f'Episode {i}: average reward: {running_reward}')
+
+      if i % 100 == 0:
+        trajectory, target = episode_trajectory(model, max_steps_per_episode)
+        plt.plot(*zip(*trajectory))
+        plt.scatter(target[0], target[1], marker='*', color='red', s=200)
+        plt.scatter(trajectory[0][0], trajectory[0][1], marker='*', color='green', s=200)
+        plt.title(f"Episode {i} trajectory")
+        plt.show()
 
       if i >= min_episodes_criterion:
         break
